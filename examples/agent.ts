@@ -17,6 +17,7 @@ import {
   reactTarget,
   renderThread,
   splitBubbles,
+  type SplitOptions,
   type Tagged,
   type Tapback,
   textingGuide,
@@ -53,6 +54,9 @@ export interface TurnOptions {
   react?: (messageId: string, reaction: Tapback) => Promise<void>;
   // Your own tools, beside the tapback.
   tools?: AppTool[];
+  // What you want of the splitter: `finalStop: "keep"` for an agent whose texts end in full
+  // stops, `links: "strip"` for one that must not send a link.
+  split?: SplitOptions;
 }
 
 export interface TurnResult {
@@ -112,7 +116,7 @@ export async function takeTurn(history: ThreadMessage[], batch: ThreadMessage[],
       // The reply is the text of the model's last response. What it wrote before a tool call
       // was said to itself on the way there, and each tapback's result tells it so.
       const text = response.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text);
-      return { bubbles: splitBubbles(text.join("\n")), tags, reacted, stop };
+      return { bubbles: splitBubbles(text.join("\n"), o.split), tags, reacted, stop };
     }
 
     messages.push({ role: "assistant", content: response.content });

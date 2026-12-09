@@ -1,11 +1,15 @@
-// The whole library in thirty seconds, with no keys and no network:
+// The whole library in under a minute, with no keys and no network:
 //
 //   deno task demo        (or: npm run demo)
 //
+// Two conversations. The first is the one in the README's GIF: a text the app starts, and one
+// answer. The second has what the first doesn't: a burst, a reply in a thread and tapbacks both
+// ways.
+//
 // What's real: every part of the library, and the turn loop of examples/agent.ts. What's
-// scripted: the texts that arrive, and the model (four canned responses stand in for the API).
-// The clock is fake too, so thirty seconds of conversation run in a few milliseconds and print
-// the same thing every time: tests/demo.test.ts compares the output with examples/demo.txt.
+// scripted: the texts that arrive, and the model (canned responses stand in for the API). The
+// clock is fake too, so the conversations run in a few milliseconds and print the same thing
+// every time: tests/demo.test.ts compares the output with examples/demo.txt.
 import type Anthropic from "@anthropic-ai/sdk";
 import {
   answerableBubbles,
@@ -16,6 +20,8 @@ import {
   quoteText,
   sendBubbles,
   type SentBubble,
+  splitBubbles,
+  type SplitOptions,
   tapbackAnswer,
   type ThreadMessage,
   threadPlan,
@@ -24,16 +30,21 @@ import { FakeClock } from "../testing.ts";
 import { type AppTool, type CreateMessage, takeTurn } from "./agent.ts";
 
 export interface DemoEvent {
-  // Seconds since the conversation started.
+  // Which conversation it belongs to.
+  chat: "morning" | "evening";
+  // Seconds since that conversation started.
   at: number;
   who: "them" | "me" | "library";
-  kind: "scene" | "text" | "typing" | "tapback" | "note" | "reads" | "calls" | "writes";
+  kind: "scene" | "text" | "typing" | "read" | "tapback" | "note" | "reads" | "calls" | "writes";
   text: string;
   // For a text of yours sent as a threaded reply: what it replies to.
   replyTo?: string;
+  // For a note that starts a wait: how many seconds the wait is.
+  waits?: number;
 }
 
-// Friday 6 November 2026, 6:02pm in New York.
+// Friday 6 November 2026 in New York: the first conversation starts at 9:41am, the second at 6:02pm.
+const MORNING = Date.parse("2026-11-06T14:41:00Z");
 const START = Date.parse("2026-11-06T23:02:00Z");
 const TIME_ZONE = "America/New_York";
 const CHAT = "chat";
@@ -43,7 +54,24 @@ const EMOJI: Record<string, string> = { love: "❤️", like: "👍", emphasize:
 
 type Block = { type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: unknown };
 const says = (stop_reason: string, ...content: Block[]) => ({ stop_reason, content }) as unknown as Anthropic.Message;
+// The first conversation's words, as a model would hand them over: one line per bubble. The
+// spaces inside "7 hours" and "zone 2" are no-break ones, so a number stays with its unit when a
+// bubble wraps.
+const MORNING_TEXT =
+  "Good morning, Charlie. You slept 7\u00a0hours and 3\u00a0minutes with good deep sleep. Your HRV is 62 and your resting heart rate is\u00a048, both right at your usual.\n" +
+  "Today, the plan is a 45-\u2060minute run in zone\u00a02.";
+// These texts end in full stops, so the splitter is told to leave them (it drops one by default).
+const KEEP_STOPS: SplitOptions = { finalStop: "keep" };
+// A model takes a moment to write. In the first conversation that moment is 1.2 s, with the
+// typing dots showing; in the second it is nothing, so its times are the library's alone.
+const THINKS_MS = 1200;
+
 const SCRIPT = [
+  // the morning's one turn: an answer to their question
+  says("end_turn", {
+    type: "text",
+    text: "Wear your Superblast. It\u2019s a zone\u00a02 run, so save the race shoes for Thursday\u2019s 800s.",
+  }),
   // turn 1: store what's being proposed, then answer both questions
   says("tool_use", { type: "tool_use", id: "call_1", name: "propose_move", input: { day: "saturday", time: "7pm" } }),
   says("end_turn", { type: "text", text: "[re:m2] saturday works. 7pm at the same place?\nit was menya, on 4th." }),
@@ -53,10 +81,13 @@ const SCRIPT = [
 ];
 
 export async function runDemo(): Promise<DemoEvent[]> {
-  const clock = new FakeClock(START);
+  const clock = new FakeClock(MORNING);
   const events: DemoEvent[] = [];
-  const log = (who: DemoEvent["who"], kind: DemoEvent["kind"], text: string, replyTo?: string) =>
-    void events.push({ at: (clock.now() - START) / 1000, who, kind, text, ...(replyTo ? { replyTo } : {}) });
+  // Each conversation counts its seconds from its own start.
+  let chat: DemoEvent["chat"] = "morning";
+  let origin = MORNING;
+  const log = (who: DemoEvent["who"], kind: DemoEvent["kind"], text: string, more: Partial<DemoEvent> = {}) =>
+    void events.push({ chat, at: (clock.now() - origin) / 1000, who, kind, text, ...more });
 
   // ----- the app's state: a real one keeps these in a database -----
   const history: ThreadMessage[] = [];
@@ -70,7 +101,7 @@ export async function runDemo(): Promise<DemoEvent[]> {
   const channel: Channel = {
     sendText(text, _key, replyTo) {
       const id = `out-${++sentCount}`;
-      log("me", "text", text, replyTo ? textOf(replyTo.messageId) : undefined);
+      log("me", "text", text, replyTo ? { replyTo: textOf(replyTo.messageId) } : {});
       return Promise.resolve({ id, replyTo });
     },
     startTyping: () => Promise.resolve(log("me", "typing", "typing")),
@@ -94,16 +125,17 @@ export async function runDemo(): Promise<DemoEvent[]> {
 
   // ----- the model -----
   let request = 0;
-  const create: CreateMessage = (params) => {
+  const create: CreateMessage = async (params) => {
     const last = params.messages.at(-1)!;
     // The first request of a turn ends with the thread; later ones end with tool results.
     if (typeof last.content === "string") log("library", "reads", last.content.split("\n").slice(-3).join("\n"));
+    if (chat === "morning") await clock.sleep(THINKS_MS);
     const response = SCRIPT[request++];
     for (const block of response.content) {
       if (block.type === "tool_use") log("library", "calls", `${block.name}(${JSON.stringify(block.input)})`);
       if (block.type === "text") log("library", "writes", block.text);
     }
-    return Promise.resolve(response);
+    return response;
   };
   // A tool of the app's own. Its input is text a model wrote, so it's checked before it's kept.
   const proposeMove: AppTool = {
@@ -221,10 +253,81 @@ export async function runDemo(): Promise<DemoEvent[]> {
     void bursts.message(CHAT, message);
   };
 
+  // ----- the first conversation: the app starts it, they answer, one turn answers them -----
+  const morning: ThreadMessage[] = [];
+  let morningSent = 0;
+  const sendMorning = (texts: string[], turnId: string) =>
+    sendBubbles(texts, {
+      channel: {
+        sendText(text) {
+          log("me", "text", text);
+          return Promise.resolve({ id: `am-out-${++morningSent}`, replyTo: null });
+        },
+        startTyping: () => Promise.resolve(log("me", "typing", "typing")),
+      },
+      turnId,
+      sleep: clock.sleep,
+      now: clock.now,
+      onSent: (s, text) => void morning.push({ id: s.id, from: "me", at: new Date(clock.now()), text }),
+    });
+  const morningBursts = new Bursts<ThreadMessage>({
+    idOf: (m) => m.id,
+    sleep: clock.sleep,
+    now: clock.now,
+    answer: async (_chat, batch) => {
+      log(
+        "library",
+        "note",
+        `quiet: one turn for ${batch.length === 1 ? "1 message" : `all ${batch.length} messages`}`,
+      );
+      // The dots show while the model writes, as in examples/server.ts.
+      log("me", "typing", "typing");
+      const result = await takeTurn(morning, batch, {
+        create,
+        system: "You are Kesto. You text a runner about their training.",
+        timeZone: TIME_ZONE,
+        now: new Date(clock.now()),
+        split: KEEP_STOPS,
+      });
+      await sendMorning(result.bubbles.map((b) => b.text), "morning-turn-1");
+    },
+  });
+  const early = (seconds: number, fn: () => unknown) => clock.at(MORNING + seconds * 1000, fn);
+
+  early(0, async () => {
+    log("library", "scene", "a text the app starts: two lines, two bubbles");
+    log("me", "typing", "typing");
+    await clock.sleep(THINKS_MS);
+    log("library", "writes", MORNING_TEXT);
+    const bubbles = splitBubbles(MORNING_TEXT, KEEP_STOPS);
+    log("library", "note", `one line, one bubble: ${bubbles.length} lines, ${bubbles.length} bubbles`);
+    await sendMorning(bubbles.map((b) => b.text), "morning-text");
+  });
+  early(7, () => {
+    log("library", "scene", "a text starts a wait, then one turn");
+    const message: ThreadMessage = {
+      id: "am-in-1",
+      from: "them",
+      at: new Date(clock.now()),
+      text: "Sounds good. What shoes should I wear today?",
+    };
+    morning.push(message);
+    log("them", "text", message.text);
+    // The read receipt goes out as the text comes in, as in examples/server.ts.
+    log("me", "read", "read");
+    log("library", "note", "2.5 s of quiet before any reply, in case they send another", { waits: 2.5 });
+    void morningBursts.message("morning", message);
+  });
+
+  // ----- the second conversation -----
   // Things set for the same moment happen in the order they're listed here.
   const at = (seconds: number, fn: () => unknown) => clock.at(START + seconds * 1000, fn);
   const scene = (seconds: number, title: string) => at(seconds, () => log("library", "scene", title));
 
+  at(0, () => {
+    chat = "evening";
+    origin = START;
+  });
   scene(0, "three texts in a row, then a draft they delete");
   at(0, () => text("hey"));
   at(1.2, () => text("can we move friday's dinner to saturday?"));
@@ -245,14 +348,21 @@ export async function runDemo(): Promise<DemoEvent[]> {
 
 // ---------- printing ----------
 
+const CHATS: Record<DemoEvent["chat"], string> = {
+  morning: "the conversation in the README's GIF, at 9:41am",
+  evening: "another conversation, at 6:02pm: a burst, a thumbs-up and a tapback",
+};
+
 export function render(events: DemoEvent[]): string {
   const out: string[] = [];
   const stamp = (at: number) => `${at.toFixed(1).padStart(4)}s`;
   const indent = " ".repeat(13);
+  let chat = "";
   for (const e of events) {
+    if (e.chat !== chat) out.push("", "", `=== ${CHATS[chat = e.chat]} ===`);
     const head = `${stamp(e.at)}  ${e.who === "library" ? "    " : e.who.padEnd(4)}  `;
     if (e.kind === "scene") out.push("", `-- ${e.text} --`);
-    else if (e.kind === "typing") out.push(`${head}(${e.text})`);
+    else if (e.kind === "typing" || e.kind === "read") out.push(`${head}(${e.text})`);
     else if (e.kind === "reads") {
       out.push(
         `${indent}the model reads:`,

@@ -163,6 +163,14 @@ test("the last request asks for words only, so a turn that used every request st
   assert.equal(result.stop, "end_turn");
 });
 
+test("what an app asks of the splitter reaches it: a final full stop stays when it says keep", async () => {
+  const reply = response("end_turn", text("see you saturday.\nbring the map."));
+  const usual = await takeTurn([], batch, { ...opts, create: scripted(reply).create });
+  assert.deepEqual(usual.bubbles.map((b) => b.text), ["see you saturday", "bring the map"]);
+  const kept = await takeTurn([], batch, { ...opts, create: scripted(reply).create, split: { finalStop: "keep" } });
+  assert.deepEqual(kept.bubbles.map((b) => b.text), ["see you saturday.", "bring the map."]);
+});
+
 test("a tool of yours named like the tapback tool is an error with `react` set, and yours without it", async () => {
   const definition: Anthropic.Tool = { name: "react", description: "mine", input_schema: { type: "object" } };
   const ran: unknown[] = [];

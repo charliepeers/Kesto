@@ -1,5 +1,5 @@
 // Makes docs/demo.gif from the demo's own event log. Not part of the tests: it needs Playwright
-// (with Chromium) and ffmpeg on the machine that runs it.
+// (with Chromium), ffmpeg, and the fonts player.html names on the machine that runs it.
 //
 //   node examples/demo.ts --json > /tmp/demo.json
 //   node docs/record/record.cjs /tmp/demo.json docs/demo.gif
@@ -10,13 +10,13 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 
 const FPS = 10;
-// The film: stretches of the demo's clock, each played at a speed, then held for a while so
-// there's time to read. The quiet seconds between the scenes are cut.
-const CUTS = [
-  { from: 0, to: 9.0, speed: 1.3, hold: 2.5 },
-  { from: 14.6, to: 15.4, speed: 1, hold: 4 },
-  { from: 23.6, to: 26.9, speed: 1.2, hold: 4.5 },
-];
+// The film: the demo's first conversation at the speed it happened, then held on its last frame
+// so there's time to read the panel. 11.9 s is 1.2 s after the last bubble is sent, which is
+// when the player has finished moving it into place.
+const CUTS = [{ from: 0, to: 11.9, speed: 1, hold: 4.5 }];
+// The page is 960 x 680; this many pixels are drawn for each of its own, so the text stays sharp
+// where the README is shown wider than the page or on a dense screen.
+const SCALE = 1.25;
 
 (async () => {
   const [eventsPath, out] = process.argv.slice(2);
@@ -30,10 +30,11 @@ const CUTS = [
 
   const frames = mkdtempSync(path.join(tmpdir(), "kesto-demo-"));
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 920, height: 560 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: 960, height: 680 }, deviceScaleFactor: SCALE });
   await page.goto(`file://${path.join(__dirname, "player.html")}`);
+  await page.evaluate((e) => globalThis.setup(e), events);
   for (const [i, t] of moments.entries()) {
-    await page.evaluate(([e, at]) => globalThis.renderAt(e, at), [events, t]);
+    await page.evaluate((at) => globalThis.renderAt(at), t);
     await page.screenshot({ path: path.join(frames, `${String(i).padStart(4, "0")}.png`) });
   }
   await browser.close();

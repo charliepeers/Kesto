@@ -1,3 +1,30 @@
+=== the conversation in the README's GIF, at 9:41am ===
+
+-- a text the app starts: two lines, two bubbles --
+ 0.0s  me    (typing)
+             the model writes:
+               Good morning, Charlie. You slept 7 hours and 3 minutes with good deep sleep. Your HRV is 62 and your resting heart rate is 48, both right at your usual.
+               Today, the plan is a 45-⁠minute run in zone 2.
+ 1.2s        > one line, one bubble: 2 lines, 2 bubbles
+ 1.2s  me    Good morning, Charlie. You slept 7 hours and 3 minutes with good deep sleep. Your HRV is 62 and your resting heart rate is 48, both right at your usual.
+ 1.2s  me    (typing)
+ 2.8s  me    Today, the plan is a 45-⁠minute run in zone 2.
+
+-- a text starts a wait, then one turn --
+ 7.0s  them  Sounds good. What shoes should I wear today?
+ 7.0s  me    (read)
+ 7.0s        > 2.5 s of quiet before any reply, in case they send another
+ 9.5s        > quiet: one turn for 1 message
+ 9.5s  me    (typing)
+             the model reads:
+               [m1] [Fri 9:41am] Sounds good. What shoes should I wear today?
+             the model writes:
+               Wear your Superblast. It’s a zone 2 run, so save the race shoes for Thursday’s 800s.
+10.7s  me    Wear your Superblast. It’s a zone 2 run, so save the race shoes for Thursday’s 800s.
+
+
+=== another conversation, at 6:02pm: a burst, a thumbs-up and a tapback ===
+
 -- three texts in a row, then a draft they delete --
  0.0s  them  hey
  1.2s  them  can we move friday's dinner to saturday?

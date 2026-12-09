@@ -2,7 +2,7 @@
 
 **The texting layer for an iMessage agent: bubbles, bursts, tapbacks and threads.**
 
-![Three texts and a deleted draft become one turn; a thumbs-up is read as a yes; "thanks!!" gets a heart and no words](docs/demo.gif)
+![A phone showing an iMessage conversation, and beside it what the library did behind each message: the model's two lines go out as two bubbles with typing dots between them; then a text from the other person starts a 2.5-second wait, and one turn answers it](docs/demo.gif)
 
 A chat model answers a message. A person texts: a few short messages in a row, a thumbs-up that means yes, a reply
 pinned to the question it answers, and nothing at all while the other person is still typing. Kesto is the code between
@@ -27,8 +27,8 @@ Anthropic's SDK, and the tests a package that signs webhooks.
 
 ```sh
 git clone https://github.com/charliepeers/Kesto.git && cd Kesto
-deno task demo    # the conversation in the GIF, as text. No keys, no accounts.
-deno task test    # 222 tests
+deno task demo    # the conversation in the GIF and a second one, as text. No keys, no accounts.
+deno task test    # 224 tests
 ```
 
 That needs [Deno](https://deno.com) 2 (checked on 2.9). With Node 22.18 or later on the 22 line, or 24.2 or later,
@@ -42,6 +42,33 @@ the real thing, `deno task serve` takes Linq webhooks and answers over iMessage 
 <summary>What <code>deno task demo</code> prints</summary>
 
 ```text
+=== the conversation in the README's GIF, at 9:41am ===
+
+-- a text the app starts: two lines, two bubbles --
+ 0.0s  me    (typing)
+             the model writes:
+               Good morning, Charlie. You slept 7 hours and 3 minutes with good deep sleep. Your HRV is 62 and your resting heart rate is 48, both right at your usual.
+               Today, the plan is a 45-⁠minute run in zone 2.
+ 1.2s        > one line, one bubble: 2 lines, 2 bubbles
+ 1.2s  me    Good morning, Charlie. You slept 7 hours and 3 minutes with good deep sleep. Your HRV is 62 and your resting heart rate is 48, both right at your usual.
+ 1.2s  me    (typing)
+ 2.8s  me    Today, the plan is a 45-⁠minute run in zone 2.
+
+-- a text starts a wait, then one turn --
+ 7.0s  them  Sounds good. What shoes should I wear today?
+ 7.0s  me    (read)
+ 7.0s        > 2.5 s of quiet before any reply, in case they send another
+ 9.5s        > quiet: one turn for 1 message
+ 9.5s  me    (typing)
+             the model reads:
+               [m1] [Fri 9:41am] Sounds good. What shoes should I wear today?
+             the model writes:
+               Wear your Superblast. It’s a zone 2 run, so save the race shoes for Thursday’s 800s.
+10.7s  me    Wear your Superblast. It’s a zone 2 run, so save the race shoes for Thursday’s 800s.
+
+
+=== another conversation, at 6:02pm: a burst, a thumbs-up and a tapback ===
+
 -- three texts in a row, then a draft they delete --
  0.0s  them  hey
  1.2s  them  can we move friday's dinner to saturday?
@@ -80,10 +107,16 @@ the real thing, `deno task serve` takes Linq webhooks and answers over iMessage 
 26.5s        > nothing is texted
 ```
 
-The model is four canned responses, the incoming texts are scripted, the provider is a stub and the clock is fake;
-everything between them is the library and `examples/agent.ts`. `tests/demo.test.ts` fails if this output changes. The
-GIF is this run's event log drawn by `docs/record/`: sped up, with the quiet seconds between scenes cut, and with a
-half-typed draft whose words are the player's.
+The model is canned: the first conversation's opening text is a constant and the five responses after it are scripted.
+In the first conversation, what the model writes takes a scripted 1.2 s to arrive, both times. The incoming texts are
+scripted, the provider is a stub and the clock is fake. Everything between them is the library and `examples/agent.ts`.
+The read receipt, and the typing dots that show while the model writes, are the demo's own wiring, done the way
+`examples/server.ts` does it. `tests/demo.test.ts` fails if this output changes.
+
+The GIF is the first conversation's event log, drawn at the speed it happened by `docs/record/`. What is said, and when,
+comes from the log. The player adds what a log doesn't hold: their text being typed into the message field before it
+arrives, "Delivered" for a moment before "Read", the word "Today" over the conversation, and the way a bubble moves into
+place. The phone is drawn in CSS. It isn't a recording of an iPhone, and nothing in it went over iMessage.
 
 </details>
 

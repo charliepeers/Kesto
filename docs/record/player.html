@@ -1,13 +1,65 @@
 <!doctype html>
 <!--
-  Draws the demo's event log as a chat, for docs/demo.gif. It has no clock of its own:
-  record.cjs hands it the events (examples/demo.ts --json) and asks for one moment at a time.
+  Draws the first conversation of the demo's event log, for docs/demo.gif: a phone, and beside it
+  what the library did behind each message. It has no clock of its own: record.cjs hands it the
+  events (examples/demo.ts --json) and asks for one moment at a time.
+
+  Nothing here is a photograph or a screen recording. The phone is the front of an iPhone 17 Pro,
+  drawn in CSS around a 402 x 874 point screen. The screen is Messages in light mode, laid out at
+  that size with 17-point type and scaled down to the phone.
+  Its measurements follow the iOS 26.0 Simulator ones published with theswerd/imessage-ui
+  (https://github.com/theswerd/imessage-ui, MIT, Copyright (c) 2026 Ben Swerdlow and
+  contributors: references/SPEC.md), and the outline of a message's tail is a curve fitted to the
+  contour published there (references/ios/bubble-tail.json).
+
+  The screen's type is the system font on a Mac (SF Pro, which can't be shipped) and Inter
+  everywhere else, fitted to SF Pro's size and spacing: install Inter before recording on another
+  system. The panel is set in Helvetica Neue, or in TeX Gyre Heros where that isn't installed.
+  The GIF in this repository was recorded on Linux, so it shows Inter and TeX Gyre Heros.
 -->
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <title>kesto demo</title>
     <style>
+    @font-face {
+      font-family: "Inter Variable";
+      src: local("Inter"), local("Inter Regular"), local("Inter Variable");
+      font-weight: 400;
+      size-adjust: 97.06%;
+      ascent-override: 95.2%;
+      descent-override: 24.1%;
+      line-gap-override: 0%;
+    }
+    @font-face {
+      font-family: "Inter Variable";
+      src: local("Inter Medium"), local("Inter Variable");
+      font-weight: 500;
+      size-adjust: 97.06%;
+      ascent-override: 95.2%;
+      descent-override: 24.1%;
+      line-gap-override: 0%;
+    }
+    @font-face {
+      font-family: "Inter Variable";
+      src: local("Inter SemiBold"), local("Inter Semi Bold"), local("Inter Variable");
+      font-weight: 600;
+      size-adjust: 97.06%;
+      ascent-override: 95.2%;
+      descent-override: 24.1%;
+      line-gap-override: 0%;
+    }
+    @font-face {
+      font-family: "Inter Variable";
+      src: local("Inter Bold"), local("Inter Variable");
+      font-weight: 700;
+      size-adjust: 97.06%;
+      ascent-override: 95.2%;
+      descent-override: 24.1%;
+      line-gap-override: 0%;
+    }
+
+    /* ----- the page: the phone on the left, the panel on the right ----- */
     * {
       box-sizing: border-box;
     }
@@ -16,284 +68,1261 @@
       margin: 0;
     }
     body {
-      width: 920px;
-      height: 560px;
-      background: #f4f5f7;
-      color: #1d1d1f;
-      font: 15px/1.35 -apple-system, "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+      --phone-h: 604px;
+      width: 960px;
+      height: 680px;
+      overflow: hidden;
       display: flex;
-      gap: 18px;
-      padding: 18px;
+      align-items: center;
+      gap: 46px;
+      padding: 0 34px 0 42px;
+      background: #fff;
+      -webkit-font-smoothing: antialiased;
     }
     .phone {
-      width: 348px;
-      background: #fff;
-      border: 1px solid #d9dbe0;
-      border-radius: 22px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+      flex: none;
     }
-    .who {
-      padding: 12px 0 10px;
-      text-align: center;
-      border-bottom: 1px solid #ececf0;
-      font-weight: 600;
-    }
-    .who small {
-      display: block;
-      font-weight: 400;
-      font-size: 11px;
-      color: #8a8d94;
-    }
-    .chat {
+    .side {
       flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      padding: 10px 12px 6px;
-      gap: 5px;
-      overflow: hidden;
+      align-self: stretch;
+      min-width: 0;
+      padding-top: 46px;
+      color: #111;
+      font-family: "Helvetica Neue", "TeX Gyre Heros", Helvetica, Arial, sans-serif;
     }
-    .row {
-      display: flex;
-      flex-direction: column;
-      max-width: 82%;
-      position: relative;
-    }
-    .row.them {
-      align-self: flex-end;
-      align-items: flex-end;
-    }
-    .row.me {
-      align-self: flex-start;
-      align-items: flex-start;
-    }
-    .bubble {
-      padding: 7px 12px;
-      border-radius: 17px;
-      white-space: pre-wrap;
-    }
-    .them .bubble {
-      background: #1f8bff;
-      color: #fff;
-    }
-    .me .bubble {
-      background: #e9e9ec;
-    }
-    .quote {
-      font-size: 11.5px;
-      color: #8a8d94;
-      border-left: 2px solid #c9cbd1;
-      padding: 0 0 0 7px;
-      margin: 3px 0 3px 6px;
-    }
-    .badge {
-      position: absolute;
-      top: -9px;
-      font-size: 13px;
-      background: #fff;
-      border: 1px solid #d9dbe0;
-      border-radius: 12px;
-      padding: 0 5px;
-      line-height: 19px;
-    }
-    .me .badge {
-      right: -12px;
-    }
-    .them .badge {
-      left: -12px;
-    }
-    .dots span {
-      display: inline-block;
-      width: 7px;
-      height: 7px;
-      margin: 5px 2px 3px;
-      border-radius: 50%;
-      background: #9a9ca3;
-    }
-    .composer {
-      margin: 6px 12px 12px;
-      border: 1px solid #d9dbe0;
-      border-radius: 17px;
-      padding: 7px 12px;
-      min-height: 36px;
-      color: #a3a5ab;
-    }
-    .composer.draft {
-      color: #1d1d1f;
-    }
-    .caret {
-      display: inline-block;
-      width: 1.5px;
-      height: 16px;
-      background: #1f8bff;
-      vertical-align: -3px;
-      margin-left: 1px;
-    }
-    .log {
-      flex: 1;
-      background: #14161a;
-      color: #c8ccd4;
-      border-radius: 14px;
-      padding: 14px 16px;
-      font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .top {
+    .kicker {
       display: flex;
       justify-content: space-between;
-      color: #7d828c;
-      margin-bottom: 8px;
+      font-size: 13px;
+      color: #86868b;
     }
-    .top b {
-      color: #e8eaee;
-      font-weight: 600;
+    .side h1 {
+      margin: 10px 0 0;
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
     }
-    .lines {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      gap: 3px;
-      overflow: hidden;
+    .sub {
+      min-height: 24px;
+      margin: 6px 0 0;
+      font-size: 19px;
+      line-height: 24px;
+      letter-spacing: -0.01em;
+      color: #86868b;
     }
-    .scene {
+    .stages {
+      margin: 26px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .stage {
+      position: relative;
+      display: grid;
+      grid-template-columns: 26px 100px minmax(0, 1fr);
+      column-gap: 10px;
+      padding-bottom: 20px;
+    }
+    .stage::before {
+      content: "";
+      position: absolute;
+      top: 30px;
+      bottom: 4px;
+      left: 12.5px;
+      width: 1px;
+      background: #e5e5ea;
+    }
+    .stage:last-child::before {
+      display: none;
+    }
+    .num {
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #111;
       color: #fff;
-      font-weight: 600;
-      margin: 2px 0 6px;
-    }
-    .line {
-      display: flex;
-      gap: 10px;
-    }
-    .line .t {
-      color: #6c717b;
-      width: 42px;
-      flex: none;
-      text-align: right;
-    }
-    .note {
-      color: #8fd694;
+      font-size: 13px;
+      font-weight: 700;
     }
     .label {
-      color: #7d828c;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 26px;
+      letter-spacing: -0.01em;
     }
-    .raw {
-      color: #e8eaee;
-      white-space: pre-wrap;
+    .body {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+      padding-top: 3px;
+      font-size: 16px;
+      line-height: 1.3;
+    }
+    .chip,
+    .what {
+      font-size: 13px;
+      line-height: 18px;
+      color: #86868b;
+    }
+    .what {
+      margin-bottom: -4px;
+    }
+    .code {
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      font: 12px/1.55 ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+      overflow-wrap: anywhere;
+    }
+    .code div {
+      display: flex;
+      gap: 9px;
+    }
+    .code div b {
+      flex: none;
+      font-weight: 400;
+      color: #aeaeb2;
+    }
+    .code.one span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
     .mark {
-      color: #ffb86b;
+      color: #0088ff;
     }
-    .dir {
+    .said {
+      align-self: flex-start;
+      max-width: 100%;
+      padding: 6px 11px;
+      border-radius: 15px;
+      background: #e9e9eb;
+      font-size: 14px;
+      line-height: 18px;
+    }
+    .said span {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    .said.theirs {
+      background: #0088ff;
+      color: #fff;
+    }
+    .bar {
+      height: 4px;
+      overflow: hidden;
+      border-radius: 2px;
+      background: #e5e5ea;
+    }
+    .bar i {
+      display: block;
+      height: 100%;
+      border-radius: 2px;
+      background: #0088ff;
+    }
+
+    /* ----- the phone ----- */
+    .phone {
+      --u: calc(var(--phone-h) / 905.5);
+      position: relative;
+      width: calc(434 * var(--u));
+      height: calc(905.5 * var(--u));
+      border-radius: calc(78 * var(--u));
+      background:
+        linear-gradient(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.22)) 0 calc(96 * var(--u)) / 100% calc(1.2 * var(--u)) no-repeat,
+        linear-gradient(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.22)) 0 calc(100% - 96 * var(--u)) / 100% calc(1.2 * var(--u))
+        no-repeat,
+        linear-gradient(
+        125deg,
+        rgb(255 255 255 / 0.55),
+        rgb(255 255 255 / 0) 24%,
+        rgb(0 0 0 / 0.1) 47%,
+        rgb(255 255 255 / 0) 68%,
+        rgb(255 255 255 / 0.45)
+      ),
+        #ecece9;
+      box-shadow:
+        inset 0 0 0 calc(0.6 * var(--u)) rgb(112 112 110),
+        inset 0 0 calc(5 * var(--u)) calc(0.6 * var(--u)) rgb(116 116 114 / 0.9),
+        0 calc(1 * var(--u)) calc(3 * var(--u)) rgb(0 0 0 / 0.16),
+        0 calc(14 * var(--u)) calc(28 * var(--u)) calc(-6 * var(--u)) rgb(46 36 20 / 0.2),
+        0 calc(44 * var(--u)) calc(84 * var(--u)) calc(-18 * var(--u)) rgb(46 36 20 / 0.26);
+    }
+
+    .phone-key {
+      position: absolute;
+      left: calc(-1.9 * var(--u));
+      width: calc(1.9 * var(--u));
+      border-radius: calc(1 * var(--u)) 0 0 calc(1 * var(--u));
+      background: linear-gradient(90deg, #8e8e8a, #d6d6d2 55%, #b8b8b4);
+    }
+
+    .phone-key--action {
+      top: 20.6%;
+      height: 4.56%;
+    }
+
+    .phone-key--volume-up {
+      top: 28.58%;
+      height: 7.43%;
+    }
+
+    .phone-key--volume-down {
+      top: 38.03%;
+      height: 7.43%;
+    }
+
+    .phone-key--side {
+      top: 31.15%;
+      right: calc(-1.9 * var(--u));
+      left: auto;
+      height: 11.77%;
+      border-radius: 0 calc(1 * var(--u)) calc(1 * var(--u)) 0;
+      background: linear-gradient(270deg, #8e8e8a, #d6d6d2 55%, #b8b8b4);
+    }
+
+    .phone-glass {
+      position: absolute;
+      inset: calc(5.5 * var(--u));
+      border-radius: calc(72.5 * var(--u));
+      background: #040404;
+      box-shadow:
+        0 0 0 calc(0.9 * var(--u)) #6c6c6b,
+        inset 0 0 0 calc(0.5 * var(--u)) #565656,
+        inset 0 0 calc(3 * var(--u)) calc(0.5 * var(--u)) rgb(88 88 88 / 0.8);
+    }
+
+    .phone-glass::before {
+      content: "";
+      position: absolute;
+      top: calc(-1.2 * var(--u));
+      left: calc(50% - 76 * var(--u));
+      width: calc(152 * var(--u));
+      height: calc(2.6 * var(--u));
+      border-radius: calc(1.3 * var(--u));
+      background: #060606;
+    }
+
+    .screen {
+      --grey: #e9e9eb;
+      --label: #8a8a8e;
+      position: absolute;
+      inset: calc(10.25 * var(--u)) calc(10.5 * var(--u));
+      overflow: hidden;
+      border-radius: calc(62 * var(--u));
+      background: #fff;
+      color: #000;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", Roboto, sans-serif;
+      font-kerning: normal;
+      -webkit-user-select: none;
+      user-select: none;
+      filter: opacity(1);
+    }
+
+    .phone.at-size .screen {
+      --u: 1px;
+      inset: 0 auto auto 0;
+      width: 402px;
+      height: 874px;
+      transform: translate(calc(10.5px * var(--k)), calc(10.25px * var(--k))) scale(var(--k));
+      transform-origin: 0 0;
+    }
+
+    .phone.inter .screen {
+      font-family: "Inter Variable", "Segoe UI", Roboto, sans-serif;
+      text-rendering: geometricPrecision;
+    }
+
+    .phone.inter :is(.clock, .name, .field, .thread-content, .flight) {
+      letter-spacing: -0.014em;
+    }
+
+    .phone.inter .stamp {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.012em;
+    }
+
+    .phone.inter .receipt {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    .island {
+      position: absolute;
+      z-index: 8;
+      top: calc(14 * var(--u));
+      left: calc(138.33 * var(--u));
+      width: calc(125.33 * var(--u));
+      height: calc(36.67 * var(--u));
+      border-radius: calc(18.33 * var(--u));
+      background:
+        radial-gradient(
+        circle at calc(100% - 18.5 * var(--u)) 50%,
+        #4a4f96 0,
+        #20235a calc(1.5 * var(--u)),
+        #08081a calc(3.1 * var(--u)),
+        #121214 calc(3.6 * var(--u)),
+        #0b0b0c calc(5.6 * var(--u)),
+        rgb(0 0 0 / 0) calc(6.4 * var(--u))
+      ),
+        #000;
+    }
+
+    .island::before {
+      content: "";
+      position: absolute;
+      inset: calc(4.5 * var(--u)) auto calc(4.5 * var(--u)) calc(5 * var(--u));
+      width: calc(68 * var(--u));
+      border-radius: calc(14 * var(--u));
+      background: #09090a;
+    }
+
+    .statusbar {
+      position: absolute;
+      z-index: 7;
+      inset: 0 0 auto;
+      height: calc(54 * var(--u));
+    }
+
+    .clock,
+    .statusbar svg {
+      position: absolute;
+    }
+
+    .clock {
+      top: calc(21.6 * var(--u));
+      left: calc(26.6 * var(--u));
+      width: calc(93 * var(--u));
+      font-size: calc(17 * var(--u));
+      font-weight: 600;
+      line-height: calc(22 * var(--u));
+      text-align: center;
+    }
+
+    .statusbar svg {
+      fill: currentColor;
+    }
+
+    .cellular {
+      top: calc(26.33 * var(--u));
+      left: calc(288.33 * var(--u));
+      width: calc(19.33 * var(--u));
+    }
+
+    .wifi {
+      top: calc(26.33 * var(--u));
+      left: calc(315 * var(--u));
+      width: calc(17 * var(--u));
+    }
+
+    .battery {
+      top: calc(26 * var(--u));
+      left: calc(339.33 * var(--u));
+      width: calc(27.33 * var(--u));
+    }
+
+    .glass {
+      display: grid;
+      place-items: center;
+      background: rgb(255 255 255 / 0.94);
+      box-shadow: 0 calc(5 * var(--u)) calc(20 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 0.055);
+    }
+
+    .nav .glass {
+      background: rgb(255 255 255 / 0.66);
+      -webkit-backdrop-filter: blur(calc(7 * var(--u))) saturate(1.5);
+      backdrop-filter: blur(calc(7 * var(--u))) saturate(1.5);
+    }
+
+    .nav .glass::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      padding: calc(0.67 * var(--u));
+      border-radius: inherit;
+      background: linear-gradient(
+        135deg,
+        rgb(255 255 255 / 0.95),
+        rgb(255 255 255 / 0.35) 32%,
+        rgb(255 255 255 / 0.2) 50%,
+        rgb(255 255 255 / 0.35) 68%,
+        rgb(255 255 255 / 0.95)
+      );
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+      pointer-events: none;
+    }
+
+    .glass svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .nav,
+    .composer {
+      position: absolute;
+      z-index: 4;
+      left: 0;
+      right: 0;
+    }
+
+    .nav {
+      top: 0;
+    }
+
+    .back {
+      position: absolute;
+      top: calc(62 * var(--u));
+      left: calc(16 * var(--u));
+      width: calc(44 * var(--u));
+      height: calc(44 * var(--u));
+      border-radius: 50%;
+    }
+
+    .back svg {
+      width: calc(11 * var(--u));
+      stroke-width: 2.4;
+      transform: translateX(calc(-1 * var(--u)));
+    }
+
+    .avatar {
+      position: absolute;
+      z-index: 1;
+      top: calc(62 * var(--u));
+      left: calc(171 * var(--u));
+      display: grid;
+      place-items: center;
+      width: calc(60 * var(--u));
+      height: calc(60 * var(--u));
+      border-radius: 50%;
+      background: #fff;
+      box-shadow:
+        0 0 0 calc(0.5 * var(--u)) rgb(0 0 0 / 0.07),
+        0 calc(3 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 0.13);
+    }
+
+    .avatar svg {
+      width: calc(23.5 * var(--u));
+    }
+
+    .name {
+      position: absolute;
+      top: calc(117 * var(--u));
+      left: 50%;
+      display: flex;
+      gap: calc(6.67 * var(--u));
+      align-items: center;
+      height: calc(32.33 * var(--u));
+      padding: 0 calc(11 * var(--u)) 0 calc(14 * var(--u));
+      border-radius: calc(16.17 * var(--u));
+      font-size: calc(17 * var(--u));
+      font-weight: 700;
+      line-height: 1;
+      box-shadow: 0 calc(6 * var(--u)) calc(36 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / 0.065);
+      transform: translateX(-50%);
+    }
+
+    .name svg {
+      width: calc(4.67 * var(--u));
+      stroke: #b3b3b8;
+      stroke-width: 2.6;
+    }
+
+    .composer {
+      top: calc(805.67 * var(--u));
+      height: calc(40.33 * var(--u));
+    }
+
+    .plus {
+      position: absolute;
+      top: calc(0.33 * var(--u));
+      left: calc(28 * var(--u));
+      width: calc(40 * var(--u));
+      height: calc(40 * var(--u));
+      border-radius: 50%;
+    }
+
+    .plus svg {
+      width: calc(16 * var(--u));
+      stroke-width: 1.66;
+    }
+
+    .field {
+      position: absolute;
+      bottom: 0;
+      left: calc(80 * var(--u));
+      display: block;
+      width: calc(294 * var(--u));
+      min-height: calc(40.33 * var(--u));
+      padding: calc(10.17 * var(--u)) calc(48 * var(--u)) calc(10.16 * var(--u)) calc(16 * var(--u));
+      border-radius: calc(20 * var(--u));
+      font-size: calc(17 * var(--u));
+      line-height: calc(20 * var(--u));
+      color: #c2c2c4;
+      box-shadow: 0 calc(6 * var(--u)) calc(36 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / 0.065);
+    }
+
+    .field .mic {
+      position: absolute;
+      bottom: calc(11.13 * var(--u));
+      left: calc(266.8 * var(--u));
+      width: calc(12 * var(--u));
+      stroke: #b4b8bf;
+      stroke-width: 1.25;
+    }
+
+    .draft {
+      color: #000;
+      white-space: pre-wrap;
+    }
+
+    .draft::after {
+      content: "";
       display: inline-block;
-      width: 30px;
-      color: #7d828c;
+      width: calc(2.33 * var(--u));
+      height: calc(17 * var(--u));
+      margin-right: calc(-2.33 * var(--u));
+      border-radius: calc(1 * var(--u));
+      background: #0088ff;
+      vertical-align: calc(-2.5 * var(--u));
+      transform: translateX(calc(0.5 * var(--u))) scaleY(1.255);
     }
-    .in {
-      color: #8ab4ff;
+
+    .field .send {
+      position: absolute;
+      right: calc(6.33 * var(--u));
+      bottom: calc(6 * var(--u));
+      width: calc(38 * var(--u));
+      border-radius: calc(14 * var(--u));
+      background: #0088ff;
+      stroke: #fff;
+      stroke-width: 2.41;
     }
-    .out {
-      color: #c8ccd4;
+
+    .draft:empty,
+    .draft:empty ~ .send,
+    .draft:not(:empty) ~ .placeholder,
+    .draft:not(:empty) ~ .mic {
+      display: none;
+    }
+
+    .thread {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .thread::before,
+    .thread::after {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      left: 0;
+      right: 0;
+    }
+
+    .thread::before {
+      top: 0;
+      height: calc(160.4 * var(--u));
+      background: linear-gradient(#fff 39%, rgb(255 255 255 / 0));
+    }
+
+    .thread::after {
+      bottom: 0;
+      height: calc(110 * var(--u));
+      background: linear-gradient(rgb(255 255 255 / 0), #fff 62%);
+    }
+
+    .thread-content {
+      position: relative;
+      padding: calc(169.5 * var(--u)) 0 calc(20 * var(--u));
+      font-size: calc(17 * var(--u));
+      line-height: calc(20 * var(--u));
+    }
+
+    .stamp {
+      margin-bottom: calc(7.6 * var(--u));
+      font-size: calc(11 * var(--u));
+      line-height: calc(14 * var(--u));
+      text-align: center;
+      color: var(--label);
+    }
+
+    .stamp b {
+      font-weight: 500;
+    }
+
+    .row {
+      position: relative;
+      display: flex;
+      padding: 0 calc(16 * var(--u));
+    }
+
+    .row + .row {
+      margin-top: calc(4.33 * var(--u));
+    }
+
+    .row.in + .row.out,
+    .row.out + .row.in {
+      margin-top: calc(10.2 * var(--u));
+    }
+
+    .bubble {
+      position: relative;
+      isolation: isolate;
+      min-width: calc(48 * var(--u));
+      max-width: calc(280.5 * var(--u));
+      padding: calc(10.3 * var(--u)) calc(13.85 * var(--u)) calc(9.7 * var(--u));
+      overflow-wrap: break-word;
+      transform-origin: 0 100%;
+    }
+
+    .bubble::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      border-radius: calc(20 * var(--u));
+      background: var(--grey);
+    }
+
+    .bubble.tail::before {
+      clip-path: polygon(
+        0 0,
+        100% 0,
+        100% 100%,
+        calc(21.25 * var(--u)) 100%,
+        calc(21.25 * var(--u)) calc(100% - 20.45 * var(--u)),
+        0 calc(100% - 20.45 * var(--u))
+      );
+    }
+
+    .bubble > svg {
+      position: absolute;
+      z-index: -1;
+      left: 0;
+      bottom: calc(-6.8 * var(--u));
+      display: none;
+      width: calc(22 * var(--u));
+      fill: var(--grey);
+    }
+
+    .bubble.tail > svg {
+      display: block;
+    }
+
+    .row.out {
+      justify-content: flex-end;
+    }
+
+    .out .bubble {
+      color: #fff;
+      transform-origin: 100% 100%;
+    }
+
+    .out .bubble::before {
+      background: linear-gradient(var(--blue-top), var(--blue-bottom));
+    }
+
+    .flight {
+      position: absolute;
+      z-index: 5;
+      inset: 0 0 auto;
+      align-items: flex-start;
+      height: 0;
+      font-size: calc(17 * var(--u));
+      line-height: calc(20 * var(--u));
+      pointer-events: none;
+    }
+
+    .flight .bubble {
+      opacity: 0;
+      will-change: transform;
+    }
+
+    .flight .bubble::before {
+      inset: 0 calc(-1 * var(--from-right, 0px)) 0 calc(-1 * var(--from-left, 0px));
+    }
+
+    .out .bubble.tail::before {
+      clip-path: polygon(
+        0 0,
+        100% 0,
+        100% calc(100% - 20.45 * var(--u)),
+        calc(100% - 21.25 * var(--u)) calc(100% - 20.45 * var(--u)),
+        calc(100% - 21.25 * var(--u)) 100%,
+        0 100%
+      );
+    }
+
+    .out .bubble > svg {
+      left: auto;
+      right: 0;
+      fill: var(--blue-bottom);
+    }
+
+    .receipt {
+      position: relative;
+      height: calc(13 * var(--u));
+      margin-top: calc(6.8 * var(--u));
+      font-size: calc(11 * var(--u));
+      font-weight: 600;
+      line-height: calc(13 * var(--u));
+      color: var(--label);
+    }
+
+    .receipt span {
+      position: absolute;
+      right: calc(36.3 * var(--u));
+      white-space: nowrap;
+    }
+
+    .receipt i {
+      font-style: normal;
+      font-weight: 400;
+    }
+
+    .receipt + .row {
+      margin-top: calc(7.2 * var(--u));
+    }
+
+    .typing {
+      position: absolute;
+      top: 0;
+      left: calc(16 * var(--u));
+      display: flex;
+      gap: calc(4 * var(--u));
+      align-items: center;
+      justify-content: center;
+      width: calc(57.5 * var(--u));
+      height: calc(35 * var(--u));
+      border-radius: calc(17.5 * var(--u));
+      background: var(--grey);
+      transform-origin: 0 100%;
+      opacity: 0;
+    }
+
+    .typing::before,
+    .typing::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      background: var(--grey);
+    }
+
+    .typing::before {
+      left: calc(-0.75 * var(--u));
+      top: calc(26.45 * var(--u));
+      width: calc(11.5 * var(--u));
+      height: calc(11.5 * var(--u));
+    }
+
+    .typing::after {
+      left: calc(-5.55 * var(--u));
+      top: calc(36.15 * var(--u));
+      width: calc(5.5 * var(--u));
+      height: calc(5.5 * var(--u));
+    }
+
+    .typing i {
+      width: calc(8.5 * var(--u));
+      height: calc(8.5 * var(--u));
+      border-radius: 50%;
+      background: #7d7d7f;
     }
     </style>
   </head>
   <body>
-    <div class="phone">
-      <div class="who">Sam<small>their phone</small></div>
-      <div class="chat" id="chat"></div>
-      <div class="composer" id="composer">Text message</div>
+    <div class="phone" id="phone" aria-hidden="true">
+      <span class="phone-key phone-key--action"></span>
+      <span class="phone-key phone-key--volume-up"></span>
+      <span class="phone-key phone-key--volume-down"></span>
+      <span class="phone-key phone-key--side"></span>
+      <div class="phone-glass">
+        <div class="screen">
+          <div class="thread">
+            <div class="thread-content">
+              <div class="typing"><i></i><i></i><i></i></div>
+            </div>
+          </div>
+          <div class="nav">
+            <span class="glass back"><svg viewBox="0 0 12 21"><path d="M10 2 2 10.5l8 8.5"/></svg></span>
+            <span
+              class="glass name">Kesto<svg viewBox="0 0 4.67 12.67"><path d="m1.3 1.3 2.07 5.03-2.07 5.04"/></svg></span>
+            <span
+              class="avatar"><svg viewBox="7 4 56 56"><path d="M9 8h14v22L43 8h17L39 30l22 26H43L23 33v23H9z"/></svg></span>
+          </div>
+          <div class="composer">
+            <span class="glass plus"><svg viewBox="0 0 16 16"><path d="M8 1.17v13.66M1.17 8h13.66"/></svg></span>
+            <span
+              class="glass field"><span class="draft"></span><span class="placeholder">iMessage</span><svg class="mic" viewBox="0 0 12 18"><rect x="3" y=".63" width="6" height="11.4" rx="3"/><path d="M.63 8.4a5.37 5.37 0 0 0 10.74 0M6 13.8v3.4M3.3 17.2h5.4"/></svg><svg class="send" viewBox="0 0 38 28"><path d="m12.78 12.88 5.88-5.88 5.88 5.88M18.66 7v13.7"/></svg></span>
+          </div>
+          <div class="statusbar">
+            <span class="clock">9:41</span>
+            <svg class="cellular" viewBox="0 0 19.33 12.33">
+              <rect y="7.67" width="3.33" height="4.67" rx="1" />
+              <rect x="5.33" y="5.33" width="3.33" height="7" rx="1" />
+              <rect x="10.67" y="2.67" width="3.33" height="9.67" rx="1" />
+              <rect x="16" width="3.33" height="12.33" rx="1" />
+            </svg>
+            <svg class="wifi" viewBox="0 0 17 12.33">
+              <path
+                d="M.01 3.16a13 13 0 0 1 16.98 0l-1.74 2.02a10.33 10.33 0 0 0-13.5 0zM2.84 6.44a8.67 8.67 0 0 1 11.32 0l-1.74 2.02a6 6 0 0 0-7.84 0zM5.45 9.47a4.67 4.67 0 0 1 6.1 0l-2.61 2.69a.67.67 0 0 0-.88 0z" />
+            </svg>
+            <svg class="battery" viewBox="0 0 27.33 13">
+              <rect x=".5" y=".5" width="24" height="12" rx="3.83" fill="none" stroke="currentColor" opacity=".4" />
+              <rect x="2" y="2" width="21" height="9" rx="2.75" />
+              <path d="M26 4.67c.74 0 1.33.6 1.33 1.33v1c0 .74-.6 1.33-1.33 1.33z" opacity=".5" />
+            </svg>
+          </div>
+          <span class="island"></span>
+        </div>
+      </div>
     </div>
-    <div class="log">
-      <div class="top"><span><b>kesto</b> · what the library did</span><span id="clock"></span></div>
-      <div class="lines" id="lines"></div>
+    <div class="side">
+      <div class="kicker"><span>What the library did</span><span id="count"></span></div>
+      <h1 id="title"></h1>
+      <p class="sub" id="sub"></p>
+      <ol class="stages" id="stages"></ol>
     </div>
     <script>
-    // The events say when they were typing, not what: the words of the draft are made up here,
-    // and so is the name at the top of the phone.
-    const DRAFT = "or we could just";
     const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
-    // The markup the library reads, picked out in what the model wrote.
+    const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    // The markup the library reads, picked out in what the model read and wrote.
     const marked = (s) =>
       esc(s).replace(
         /\[re:m\d+\]|\[m\d+\]|&lt;silent\/&gt;|\[[A-Z][a-z]{2} \d+:\d\d[ap]m\]/g,
         (m) => `<span class="mark">${m}</span>`,
       );
-    const appear = (t, at) => Math.min(1, Math.max(0, (t - at) / 0.25));
+    const appear = (t, at) => Math.min(1, Math.max(0, (t - at) / 0.3));
+    const LABEL = { in: "They text", kesto: "Kesto", model: "The model", out: "Kesto sends" };
+    const ofModel = (e) => e.kind === "reads" || e.kind === "calls" || e.kind === "writes";
 
-    // Everything on screen at second `t`, from the events (and the draft above).
-    globalThis.renderAt = (events, t) => {
-      const shown = events.filter((e) => e.at <= t);
-      const scene = shown.filter((e) => e.kind === "scene").at(-1);
-      document.getElementById("clock").textContent = `${t.toFixed(1)}s`;
+    // ----- the panel: the current scene's events, grouped by who did them -----
+    const panel = (events, t) => {
+      const scenes = events.filter((e) => e.kind === "scene");
+      const n = Math.max(0, scenes.findLastIndex((s) => s.at <= t));
+      const until = scenes[n + 1]?.at ?? Number.POSITIVE_INFINITY;
+      const [title, sub = ""] = scenes[n].text.split(/: (.*)/s);
+      document.getElementById("count").textContent = `${n + 1} of ${scenes.length}`;
+      document.getElementById("title").textContent = capital(title);
+      document.getElementById("sub").textContent = capital(sub);
 
-      // ----- the chat -----
-      const rows = [];
-      for (const e of shown) {
-        if (e.kind === "text") rows.push({ who: e.who, text: e.text, replyTo: e.replyTo, at: e.at });
-        if (e.kind === "tapback") {
-          const [emoji, on] = [e.text.split(" on ")[0], e.text.slice(e.text.indexOf('"') + 1, -1)];
-          const row = rows.findLast((r) => r.text === on);
-          if (row) row.badge = { emoji, at: e.at };
-        }
-      }
-      // the agent's typing dots: from its "typing" until its next text
-      const dots = shown.findLast((e) => e.who === "me" && e.kind === "typing");
-      const dotsOn = dots && !shown.some((e) => e.who === "me" && e.kind === "text" && e.at > dots.at);
-      document.getElementById("chat").innerHTML = rows.map((r) => {
-        const a = appear(t, r.at);
-        const quote = r.replyTo ? `<div class="quote">${esc(r.replyTo)}</div>` : "";
-        const badge = r.badge ? `<span class="badge" style="opacity:${appear(t, r.badge.at)}">${r.badge.emoji}</span>` : "";
-        return `<div class="row ${r.who}" style="opacity:${a};transform:translateY(${
-          (1 - a) * 8
-        }px)">${quote}<div class="bubble">${esc(r.text)}</div>${badge}</div>`;
-      }).join("") +
-        (dotsOn ? `<div class="row me"><div class="bubble dots"><span></span><span></span><span></span></div></div>` : "");
+      const mine = events.filter((e) => e.kind !== "scene" && e.at >= scenes[n].at && e.at < until);
+      const stageOf = (e, i) => {
+        if (e.who === "them" || e.kind === "read") return "in";
+        if (e.kind === "note") return "kesto";
+        if (ofModel(e)) return "model";
+        // The dots that show while the model writes belong with the model.
+        const next = mine.slice(i + 1).find((x) => x.kind !== "typing");
+        return e.kind === "typing" && next && ofModel(next) ? "model" : "out";
+      };
+      const stages = [];
+      mine.forEach((e, i) => {
+        const kind = stageOf(e, i);
+        if (stages.at(-1)?.kind !== kind) stages.push({ kind, at: e.at, events: [] });
+        stages.at(-1).events.push(e);
+      });
 
-      // ----- their text box: a draft while they type, deleted when they stop -----
-      const typing = shown.findLast((e) => e.who === "them" && e.kind === "typing");
-      const composer = document.getElementById("composer");
-      const stop = events.find((e) =>
-        e.who === "them" && e.kind === "typing" && e.text === "stopped" && typing && e.at > typing.at
-      );
-      if (typing && typing.text === "typing" && stop) {
-        const typed = Math.min(DRAFT.length, Math.floor((t - typing.at) * 9));
-        const erased = Math.max(0, Math.floor((t - (stop.at - 1.1)) * 16));
-        composer.className = "composer draft";
-        composer.innerHTML = esc(DRAFT.slice(0, Math.max(0, typed - erased))) + '<span class="caret"></span>';
-      } else {
-        composer.className = "composer";
-        composer.textContent = "Text message";
-      }
-
-      // ----- the log: the current scene -----
-      const since = scene ? shown.filter((e) => e.at >= scene.at) : shown;
-      const line = (at, html) =>
-        `<div class="line"><span class="t">${at === null ? "" : at.toFixed(1) + "s"}</span><span>${html}</span></div>`;
-      document.getElementById("lines").innerHTML = since.map((e) => {
-        if (e.kind === "scene") return `<div class="scene">${esc(e.text)}</div>`;
-        if (e.kind === "note") return line(e.at, `<span class="note">${esc(e.text)}</span>`);
-        if (e.kind === "reads") {
-          return line(null, `<span class="label">the model reads</span>\n<div class="raw">${marked(e.text)}</div>`);
+      const code = (text, more = "") =>
+        `<div class="code${more}">${
+          text.split("\n").map((l, i, all) =>
+            `<div>${all.length > 1 ? `<b>${i + 1}</b>` : ""}<span>${marked(l)}</span></div>`
+          )
+            .join("")
+        }</div>`;
+      const draw = (e, stage) => {
+        const later = stage.events.slice(stage.events.indexOf(e) + 1);
+        if (e.kind === "text" || e.kind === "tapback") {
+          return `<div class="said${e.who === "them" ? " theirs" : ""}"><span>${esc(e.text)}</span></div>`;
         }
-        if (e.kind === "calls") {
-          return line(null, `<span class="label">the model calls</span> <span class="raw">${esc(e.text)}</span>`);
-        }
-        if (e.kind === "writes") {
-          return line(null, `<span class="label">the model writes</span>\n<div class="raw">${marked(e.text)}</div>`);
-        }
+        if (e.kind === "read") return `<div class="chip">Read receipt sent</div>`;
         if (e.kind === "typing") {
-          return e.who === "them"
-            ? line(e.at, `<span class="in">they ${e.text === "typing" ? "start typing" : "stop typing"}</span>`)
-            : "";
+          const then = later.find((x) => x.kind === "writes" || x.kind === "text");
+          const took = then && t >= then.at ? `, ${(then.at - e.at).toFixed(1)} s` : "";
+          return `<div class="chip">${
+            stage.kind === "model" ? "Typing dots on while it writes" : "Typing dots"
+          }${took}</div>`;
         }
-        const dir = e.who === "them" ? "in" : "out";
-        const reply = e.replyTo ? ` <span class="label">(as a reply)</span>` : "";
-        return line(e.at, `<span class="dir">${dir}</span><span class="${dir}">${esc(e.text)}</span>${reply}`);
-      }).join("");
+        if (e.kind === "note") {
+          const bar = e.waits
+            ? `<div class="bar"><i style="width:${(100 * Math.min(1, (t - e.at) / e.waits)).toFixed(1)}%"></i></div>`
+            : "";
+          return `<div>${esc(capital(e.text))}</div>${bar}`;
+        }
+        if (e.kind === "reads") return `<div class="what">reads</div>${code(e.text, " one")}`;
+        if (e.kind === "calls") return `<div class="what">calls</div>${code(e.text)}`;
+        return `<div class="what">writes</div>${code(e.text)}`;
+      };
+      document.getElementById("stages").innerHTML = stages.map((stage, i) =>
+        `<li class="stage" style="opacity:${appear(t, stage.at).toFixed(2)}"><span class="num">${
+          i + 1
+        }</span><span class="label">${LABEL[stage.kind]}</span><div class="body">${
+          stage.events.map((e) =>
+            `<div style="display:contents;opacity:${appear(t, e.at).toFixed(2)}">${
+              draw(e, stage).replaceAll("<div", `<div style="opacity:${appear(t, e.at).toFixed(2)}"`)
+            }</div>`
+          ).join("")
+        }</div></li>`
+      ).join("");
+    };
+
+    // ----- the phone: set up once from the events, then drawn for any moment -----
+    globalThis.setup = async (events) => {
+      const mine = events.filter((e) => e.chat === "morning");
+      const phone = document.getElementById("phone");
+      const weights = [400, 500, 600, 700].map((w) => document.fonts.load(`${w} 17px "Inter Variable"`));
+      await Promise.all(weights).catch(() => {});
+      await document.fonts.ready;
+
+      // The tail of a message, traced from iOS 26 (theswerd/imessage-ui, MIT): its box sits on the
+      // body's bottom corner, 21.2pt up from the body's bottom and 6.8pt below it. The path is an
+      // incoming message's, and is mirrored for one sent from this phone.
+      const tail = (side) =>
+        `<svg viewBox="0 0 22 28"><path ${
+          side === "out" ? 'transform="matrix(-1 0 0 1 22 0)" ' : ""
+        }d="M22 0H0v2C.44 7.52 3 12.96 7.46 16.33 9.1 17.65 10.6 19.45 10.51 21.66 10.77 23.91 8.41 25.29 8.32 27.33 8.33 27.75 8.6 27.95 9 27.9 14 27.53 17.41 22.74 22 21.2z"/></svg>`;
+      // The blue of a sent message is one gradient down the whole screen in iOS, from the first of
+      // these at the top to the second at the bottom, so a message is lighter the higher it sits.
+      const BLUE = [
+        [90, 200, 250],
+        [0, 136, 255],
+      ];
+
+      const q = (selector) => phone.querySelector(selector);
+      const make = (tag, className, html = "") => {
+        const node = document.createElement(tag);
+        node.className = className;
+        node.innerHTML = html;
+        return node;
+      };
+      const clamp = (x) => Math.min(1, Math.max(0, x));
+      const ease = (x) => 1 - (1 - clamp(x)) ** 3;
+      // A spring from 0 to 1 that settles in about `response` seconds; less damping overshoots more.
+      const spring = (e, response, damping) => {
+        if (e <= 0) return 0;
+        const w = (2 * Math.PI) / response;
+        const wd = w * Math.sqrt(1 - damping * damping);
+        return 1 - Math.exp(-damping * w * e) * (Math.cos(wd * e) + ((damping * w) / wd) * Math.sin(wd * e));
+      };
+
+      const screen = q(".screen");
+
+      // The screen is laid out at an iPhone's real size and scaled down to the phone (see demo.css),
+      // so its type is spaced as 17pt type, not as the small type it is drawn at. `k` is the scale.
+      let k = 1;
+      const fit = () => {
+        k = phone.getBoundingClientRect().width / 434 || 1;
+        phone.style.setProperty("--k", k.toFixed(5));
+      };
+      fit();
+      phone.classList.add("at-size");
+
+      // Only Apple devices have SF Pro, as their system font. Everywhere else the screen is set in
+      // Inter, with the letter spacing demo.css gives it. (Asking the browser whether "-apple-system"
+      // is a font does not work: Chrome answers with the system font on every platform.)
+      const inter = !/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+      phone.classList.toggle("inter", inter);
+
+      const content = q(".thread-content");
+      const typingDots = q(".typing");
+      const composer = q(".composer");
+      const field = q(".field");
+      const draftText = q(".draft");
+
+      // Turn the script into a timeline: everything that appears in the thread, in order, with the
+      // second it appears.
+      const items = [];
+      const typings = [];
+      const drafts = [];
+      let stamp = null;
+      let clock = "";
+      let time = 0;
+      let settled = 0; // when the last step that changes the screen is done
+
+      const message = (text, side) => {
+        const row = make("div", `row ${side}`);
+        const node = make("div", "bubble", tail(side));
+        node.prepend(text);
+        row.append(node);
+        content.append(row);
+        const item = { kind: "bubble", side, at: time, row, node };
+        if (side === "out") {
+          // A sent message flies from the message field to its place. The conversation lies under
+          // the field and the white it fades into, so for the flight the message is drawn by a copy
+          // of itself on top of them, and the one in the conversation shows once it has landed.
+          item.flying = node.cloneNode(true);
+          const lane = make("div", "row out flight");
+          lane.append(item.flying);
+          screen.append(lane);
+        }
+        items.push(item);
+        if (stamp && stamp.at === null) stamp.at = time;
+        return item;
+      };
+
+      // ----- the conversation, from the demo's event log (examples/demo.ts --json) -----
+      // What is said, and when, is the library's doing. Three things are the player's: their text is
+      // typed into the message field before the moment it arrives, "Delivered" shows for a moment
+      // before "Read" does, and the label over the conversation says "Today".
+      const hour = mine.find((e) => e.kind === "reads")?.text.match(/\[\w{3} (\d{1,2}:\d{2})([ap]m)\]/) ??
+        ["", "9:41", "am"];
+      {
+        const row = make("div", "stamp", "<b>iMessage</b><br /><b>Today</b>");
+        clock = `${hour[1]} ${hour[2].toUpperCase()}`;
+        row.append(` ${clock}`);
+        stamp = { kind: "stamp", at: null, row, node: row };
+        items.push(stamp);
+        content.append(row);
+        q(".clock").textContent = hour[1];
+      }
+      let dots = null;
+      for (const e of mine) {
+        time = e.at;
+        if (e.who === "me" && e.kind === "typing") {
+          dots = { start: e.at, end: Number.POSITIVE_INFINITY, next: null };
+          typings.push(dots);
+        } else if (e.who === "me" && e.kind === "text") {
+          const item = message(e.text, "in");
+          if (dots) Object.assign(dots, { end: e.at, next: item });
+          dots = null;
+        } else if (e.who === "them" && e.kind === "text") {
+          // Typed at about 22 characters a second, then a beat before it is sent.
+          const end = e.at - 0.42;
+          drafts.push({ text: e.text, start: end - e.text.length * 0.045, end, sent: e.at });
+          message(e.text, "out");
+        } else if (e.who === "me" && e.kind === "read") {
+          const row = make("div", "receipt", "<span>Delivered</span><span>Read <i></i></span>");
+          row.querySelector("i").textContent = clock;
+          content.append(row);
+          items.push({ kind: "receipt", at: e.at + 0.55, read: 0.9, row, node: row, labels: [...row.children] });
+        }
+      }
+      if (stamp.at === null) stamp.at = 0;
+      // The film doesn't loop here, so the conversation never fades out.
+      const duration = Number.POSITIVE_INFINITY;
+
+      // Sizes in the screen's own pixels, before it is scaled, read from the page whenever the phone
+      // changes size.
+      let pt = 1;
+      let firstTop = 0;
+      let limit = 0;
+      let fieldBottom = 0;
+      let typingHeight = 0;
+      const measure = () => {
+        pt = screen.clientWidth / 402;
+        // A message is as wide as its longest line, as in Messages, not as wide as the text would be
+        // on one line.
+        const range = document.createRange();
+        for (const item of items) {
+          if (item.kind !== "bubble") continue;
+          const { node } = item;
+          node.style.width = "";
+          node.style.transform = "none";
+          node.demoTransform = null;
+          item.blue = null;
+          range.selectNodeContents(node.firstChild);
+          // Messages counts the space a line was broken at as part of that line, so a message whose
+          // widest line is not its last is a space (4.3pt) wider than its text.
+          const lines = [...range.getClientRects()];
+          const bottom = Math.max(...lines.map((r) => r.bottom));
+          const right = Math.max(...lines.map((r) => r.right + (r.bottom < bottom - 1 ? 4.3 * pt * k : 0)));
+          const width = (right - Math.min(...lines.map((r) => r.left))) / k;
+          node.style.width = `${Math.ceil(width + 27.7 * pt)}px`;
+          if (item.flying) item.flying.style.width = node.style.width;
+        }
+        for (const item of items) {
+          item.top = item.row.offsetTop;
+          item.height = item.row.offsetHeight;
+          // How far left of its place a sent message starts, so its text is where it was typed.
+          if (item.side === "out") {
+            item.typedAt = field.offsetLeft + 16 * pt - (item.node.offsetLeft + 13.85 * pt);
+            // How far the field reaches past the message on each side while the text is where it
+            // was typed.
+            // Where the message rests, to a fraction of a pixel (offsetTop is a whole number), so
+            // that its copy lands exactly on it.
+            item.restTop = (item.node.getBoundingClientRect().top - content.getBoundingClientRect().top) / k;
+            item.fieldLeft = item.node.offsetLeft + item.typedAt - field.offsetLeft;
+            item.fieldRight = field.offsetLeft + field.offsetWidth -
+              (item.node.offsetLeft + item.typedAt + item.node.offsetWidth);
+          }
+        }
+        firstTop = items.length ? items[0].top : 0;
+        limit = composer.offsetTop - 12 * pt;
+        fieldBottom = composer.offsetTop + composer.offsetHeight;
+        typingHeight = typingDots.offsetHeight;
+      };
+
+      // Rounds a distance to whole pixels of the display, as it will be once the screen is scaled.
+      const dpr = window.devicePixelRatio || 1;
+      const px = (value) => Math.round(value * k * dpr) / (k * dpr);
+      const style = (node, opacity, transform) => {
+        if (node.demoOpacity !== opacity) {
+          node.style.opacity = opacity;
+          node.demoOpacity = opacity;
+        }
+        if (node.demoTransform !== transform) {
+          node.style.transform = transform;
+          node.demoTransform = transform;
+        }
+      };
+      const FLIGHT = 1.2; // seconds a sent message is drawn by its copy; the spring has long settled
+      const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
+      // A spring from 0 to 1 with no overshoot, stiffer for a larger `w`.
+      const settle = (e, w) => (e <= 0 ? 0 : 1 - (1 + w * e) * Math.exp(-w * e));
+      const scale = (value) => (Math.abs(value - 1) < 0.001 ? "" : ` scale(${value.toFixed(4)})`);
+      const blue = (y) =>
+        `rgb(${BLUE[0].map((from, i) => Math.round(from + (BLUE[1][i] - from) * clamp(y / (874 * pt)))).join(" ")})`;
+
+      // Draws the conversation as it is `t` seconds into the loop. Everything on screen is a function
+      // of `t`, so the demo can be played, paused or stepped frame by frame.
+      const render = (t) => {
+        // How far down the thread reaches; past the message field, it scrolls up.
+        let bottom = firstTop;
+        for (const item of items) {
+          const typing = typings.find((y) => y.next === item);
+          if (typing && t >= typing.start) {
+            bottom += (item.top + typingHeight - bottom) * ease((t - typing.start) / 0.25);
+          }
+          // The conversation makes room on a spring with no overshoot that settles in a third of a
+          // second, as measured in iOS 26.
+          const p = settle(t - item.at, 21);
+          if (p > 0) bottom += (item.top + item.height - bottom) * p;
+        }
+        const scroll = px(Math.max(0, bottom - limit));
+        style(content, clamp((duration - t) / 0.6), `translateY(${-scroll}px)`);
+
+        // The last message in a run from one sender has a tail.
+        let previous = null;
+        for (const item of items) {
+          if (item.kind !== "bubble") continue;
+          item.tail = t >= item.at;
+          // In flight the tail comes once the message has left the field.
+          if (item.flying) item.flying.classList.toggle("tail", t >= item.at + 0.17);
+          if (!item.tail) continue;
+          if (previous && previous.side === item.side) previous.tail = false;
+          previous = item;
+        }
+
+        for (const item of items) {
+          const e = t - item.at;
+          if (e < 0) {
+            style(item.node, 0, "");
+            if (item.flying) style(item.flying, 0, "");
+          } else if (item.kind === "stamp") {
+            style(item.node, Number(ease(e / 0.3).toFixed(3)), "");
+          } else if (item.kind === "receipt") {
+            // Timed frame by frame from a 60fps screen recording of Messages in iOS 26. "Delivered"
+            // grows from a point at its own centre on a spring with no overshoot, fading in ahead
+            // of its size. To become "Read" it fades out in 0.15s without moving, the line stays
+            // empty for a tenth of a second, and "Read" and the time fade in where they will rest,
+            // 0.26s after "Delivered" began to go. Neither label slides and "Read" does not grow.
+            const r = e - item.read;
+            const grow = 1 - (1 + 11.8 * e) * Math.exp(-11.8 * e);
+            style(item.node, 1, "");
+            style(item.labels[0], Number((ease(e / 0.3) * (1 - clamp(r / 0.15))).toFixed(3)), scale(grow).trim());
+            style(item.labels[1], Number((1 - (1 - clamp((r - 0.26) / 0.22)) ** 2).toFixed(3)), "");
+          } else {
+            if (item.node.classList.contains("tail") !== item.tail) item.node.classList.toggle("tail", item.tail);
+            if (item.side === "out") {
+              // Sending, as iOS 26 does it, timed frame by frame from a 60fps screen recording. The
+              // message field itself turns blue with the text where it was typed. The blue draws
+              // in from the field's shape to the message's while the text slides to its place in
+              // it (0.13s), and the empty field shows again behind. The message then leaves the
+              // field upward, flattened as it squeezes out and a quarter smaller, and springs up
+              // to its place and its full size with a trace of overshoot, done 0.6s after the tap.
+              const flying = e < FLIGHT;
+              const at = item.top - scroll;
+              // The last of each spring is let go before the copy hands over to the message in the
+              // conversation, so that the two are the same to the pixel when it does.
+              const rest = 1 - smooth((e - 0.75) / 0.25);
+              const rise = flying ? px((fieldBottom - (at + item.height)) * (1 - spring(e - 0.1, 0.5, 0.85)) * rest) : 0;
+              const slide = flying ? px(item.typedAt * (1 - smooth((e - 0.015) / 0.15))) : 0;
+              const size = 1 - 0.24 * smooth((e - 0.05) / 0.12) * (1 - spring(e - 0.17, 0.75, 0.78)) * rest;
+              const flat = 1 - 0.3 * Math.sin(Math.PI * clamp((e - 0.08) / 0.16)) ** 2;
+              const morph = (1 - smooth(e / 0.13)) / size;
+              // The message in the conversation shows under its copy for the last fifth of a second
+              // and the copy fades off it, so there is no frame in which one replaces the other.
+              style(item.node, e < FLIGHT - 0.2 ? 0 : 1, "");
+              style(
+                item.flying,
+                flying ? Number((1 - smooth((e - FLIGHT + 0.2) / 0.2)).toFixed(3)) : 0,
+                flying
+                  ? `translate(${slide}px, ${item.restTop - scroll + rise}px) scale(${size.toFixed(4)}, ${
+                    (size * flat).toFixed(4)
+                  })`
+                  : "",
+              );
+              if (flying && item.morph !== morph) {
+                item.morph = morph;
+                item.flying.style.setProperty("--from-left", `${(item.fieldLeft * morph).toFixed(2)}px`);
+                item.flying.style.setProperty("--from-right", `${(item.fieldRight * morph).toFixed(2)}px`);
+              }
+              const top = Math.round(at + rise);
+              if (item.blue !== top) {
+                item.blue = top;
+                for (const node of [item.node, item.flying]) {
+                  node.style.setProperty("--blue-top", blue(top));
+                  node.style.setProperty("--blue-bottom", blue(top + item.height));
+                }
+              }
+            } else {
+              const k = spring(e, 0.42, 0.68);
+              style(
+                item.node,
+                Number(clamp(e / 0.1).toFixed(3)),
+                `translateY(${px((1 - k) * 6 * pt)}px)${scale(0.82 + 0.18 * k)}`,
+              );
+            }
+          }
+        }
+
+        // Their message appears in the message field a letter at a time until it is sent.
+        const draft = drafts.find((d) => t >= d.start && t < d.sent);
+        const typed = draft
+          ? draft.text.slice(0, Math.ceil(draft.text.length * clamp((t - draft.start) / (draft.end - draft.start))))
+          : "";
+        if (draftText.textContent !== typed) draftText.textContent = typed;
+
+        // The typing indicator waits where its next message will land, its dots pulsing in turn.
+        const typing = typings.find((y) => t >= y.start && t < y.end + 0.15);
+        if (typing) {
+          const e = t - typing.start;
+          const leave = clamp((t - typing.end) / 0.12);
+          const slot = typing.next ? typing.next.top : bottom + 10 * pt;
+          style(
+            typingDots,
+            Number((clamp(e / 0.08) * (1 - leave)).toFixed(3)),
+            `translateY(${px(slot)}px)${scale((0.5 + 0.5 * spring(e, 0.35, 0.7)) * (1 - 0.2 * leave))}`,
+          );
+          [...typingDots.children].forEach((dot, i) => {
+            dot.style.opacity = (0.5 + 0.5 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (e / 1.2 - i * 0.18)))).toFixed(3);
+          });
+        } else {
+          style(typingDots, 0, "");
+        }
+      };
+
+      fit();
+      measure();
+      globalThis.renderAt = (t) => {
+        render(t);
+        panel(mine, t);
+      };
     };
     </script>
   </body>
