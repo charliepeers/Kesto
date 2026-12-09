@@ -1,0 +1,300 @@
+<!doctype html>
+<!--
+  Draws the demo's event log as a chat, for docs/demo.gif. It has no clock of its own:
+  record.cjs hands it the events (examples/demo.ts --json) and asks for one moment at a time.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>kesto demo</title>
+    <style>
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      margin: 0;
+    }
+    body {
+      width: 920px;
+      height: 560px;
+      background: #f4f5f7;
+      color: #1d1d1f;
+      font: 15px/1.35 -apple-system, "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+      display: flex;
+      gap: 18px;
+      padding: 18px;
+    }
+    .phone {
+      width: 348px;
+      background: #fff;
+      border: 1px solid #d9dbe0;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .who {
+      padding: 12px 0 10px;
+      text-align: center;
+      border-bottom: 1px solid #ececf0;
+      font-weight: 600;
+    }
+    .who small {
+      display: block;
+      font-weight: 400;
+      font-size: 11px;
+      color: #8a8d94;
+    }
+    .chat {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 10px 12px 6px;
+      gap: 5px;
+      overflow: hidden;
+    }
+    .row {
+      display: flex;
+      flex-direction: column;
+      max-width: 82%;
+      position: relative;
+    }
+    .row.them {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+    .row.me {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+    .bubble {
+      padding: 7px 12px;
+      border-radius: 17px;
+      white-space: pre-wrap;
+    }
+    .them .bubble {
+      background: #1f8bff;
+      color: #fff;
+    }
+    .me .bubble {
+      background: #e9e9ec;
+    }
+    .quote {
+      font-size: 11.5px;
+      color: #8a8d94;
+      border-left: 2px solid #c9cbd1;
+      padding: 0 0 0 7px;
+      margin: 3px 0 3px 6px;
+    }
+    .badge {
+      position: absolute;
+      top: -9px;
+      font-size: 13px;
+      background: #fff;
+      border: 1px solid #d9dbe0;
+      border-radius: 12px;
+      padding: 0 5px;
+      line-height: 19px;
+    }
+    .me .badge {
+      right: -12px;
+    }
+    .them .badge {
+      left: -12px;
+    }
+    .dots span {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin: 5px 2px 3px;
+      border-radius: 50%;
+      background: #9a9ca3;
+    }
+    .composer {
+      margin: 6px 12px 12px;
+      border: 1px solid #d9dbe0;
+      border-radius: 17px;
+      padding: 7px 12px;
+      min-height: 36px;
+      color: #a3a5ab;
+    }
+    .composer.draft {
+      color: #1d1d1f;
+    }
+    .caret {
+      display: inline-block;
+      width: 1.5px;
+      height: 16px;
+      background: #1f8bff;
+      vertical-align: -3px;
+      margin-left: 1px;
+    }
+    .log {
+      flex: 1;
+      background: #14161a;
+      color: #c8ccd4;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      color: #7d828c;
+      margin-bottom: 8px;
+    }
+    .top b {
+      color: #e8eaee;
+      font-weight: 600;
+    }
+    .lines {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 3px;
+      overflow: hidden;
+    }
+    .scene {
+      color: #fff;
+      font-weight: 600;
+      margin: 2px 0 6px;
+    }
+    .line {
+      display: flex;
+      gap: 10px;
+    }
+    .line .t {
+      color: #6c717b;
+      width: 42px;
+      flex: none;
+      text-align: right;
+    }
+    .note {
+      color: #8fd694;
+    }
+    .label {
+      color: #7d828c;
+    }
+    .raw {
+      color: #e8eaee;
+      white-space: pre-wrap;
+    }
+    .mark {
+      color: #ffb86b;
+    }
+    .dir {
+      display: inline-block;
+      width: 30px;
+      color: #7d828c;
+    }
+    .in {
+      color: #8ab4ff;
+    }
+    .out {
+      color: #c8ccd4;
+    }
+    </style>
+  </head>
+  <body>
+    <div class="phone">
+      <div class="who">Sam<small>their phone</small></div>
+      <div class="chat" id="chat"></div>
+      <div class="composer" id="composer">Text message</div>
+    </div>
+    <div class="log">
+      <div class="top"><span><b>kesto</b> · what the library did</span><span id="clock"></span></div>
+      <div class="lines" id="lines"></div>
+    </div>
+    <script>
+    // The events say when they were typing, not what: the words of the draft are made up here,
+    // and so is the name at the top of the phone.
+    const DRAFT = "or we could just";
+    const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+    // The markup the library reads, picked out in what the model wrote.
+    const marked = (s) =>
+      esc(s).replace(
+        /\[re:m\d+\]|\[m\d+\]|&lt;silent\/&gt;|\[[A-Z][a-z]{2} \d+:\d\d[ap]m\]/g,
+        (m) => `<span class="mark">${m}</span>`,
+      );
+    const appear = (t, at) => Math.min(1, Math.max(0, (t - at) / 0.25));
+
+    // Everything on screen at second `t`, from the events (and the draft above).
+    globalThis.renderAt = (events, t) => {
+      const shown = events.filter((e) => e.at <= t);
+      const scene = shown.filter((e) => e.kind === "scene").at(-1);
+      document.getElementById("clock").textContent = `${t.toFixed(1)}s`;
+
+      // ----- the chat -----
+      const rows = [];
+      for (const e of shown) {
+        if (e.kind === "text") rows.push({ who: e.who, text: e.text, replyTo: e.replyTo, at: e.at });
+        if (e.kind === "tapback") {
+          const [emoji, on] = [e.text.split(" on ")[0], e.text.slice(e.text.indexOf('"') + 1, -1)];
+          const row = rows.findLast((r) => r.text === on);
+          if (row) row.badge = { emoji, at: e.at };
+        }
+      }
+      // the agent's typing dots: from its "typing" until its next text
+      const dots = shown.findLast((e) => e.who === "me" && e.kind === "typing");
+      const dotsOn = dots && !shown.some((e) => e.who === "me" && e.kind === "text" && e.at > dots.at);
+      document.getElementById("chat").innerHTML = rows.map((r) => {
+        const a = appear(t, r.at);
+        const quote = r.replyTo ? `<div class="quote">${esc(r.replyTo)}</div>` : "";
+        const badge = r.badge ? `<span class="badge" style="opacity:${appear(t, r.badge.at)}">${r.badge.emoji}</span>` : "";
+        return `<div class="row ${r.who}" style="opacity:${a};transform:translateY(${
+          (1 - a) * 8
+        }px)">${quote}<div class="bubble">${esc(r.text)}</div>${badge}</div>`;
+      }).join("") +
+        (dotsOn ? `<div class="row me"><div class="bubble dots"><span></span><span></span><span></span></div></div>` : "");
+
+      // ----- their text box: a draft while they type, deleted when they stop -----
+      const typing = shown.findLast((e) => e.who === "them" && e.kind === "typing");
+      const composer = document.getElementById("composer");
+      const stop = events.find((e) =>
+        e.who === "them" && e.kind === "typing" && e.text === "stopped" && typing && e.at > typing.at
+      );
+      if (typing && typing.text === "typing" && stop) {
+        const typed = Math.min(DRAFT.length, Math.floor((t - typing.at) * 9));
+        const erased = Math.max(0, Math.floor((t - (stop.at - 1.1)) * 16));
+        composer.className = "composer draft";
+        composer.innerHTML = esc(DRAFT.slice(0, Math.max(0, typed - erased))) + '<span class="caret"></span>';
+      } else {
+        composer.className = "composer";
+        composer.textContent = "Text message";
+      }
+
+      // ----- the log: the current scene -----
+      const since = scene ? shown.filter((e) => e.at >= scene.at) : shown;
+      const line = (at, html) =>
+        `<div class="line"><span class="t">${at === null ? "" : at.toFixed(1) + "s"}</span><span>${html}</span></div>`;
+      document.getElementById("lines").innerHTML = since.map((e) => {
+        if (e.kind === "scene") return `<div class="scene">${esc(e.text)}</div>`;
+        if (e.kind === "note") return line(e.at, `<span class="note">${esc(e.text)}</span>`);
+        if (e.kind === "reads") {
+          return line(null, `<span class="label">the model reads</span>\n<div class="raw">${marked(e.text)}</div>`);
+        }
+        if (e.kind === "calls") {
+          return line(null, `<span class="label">the model calls</span> <span class="raw">${esc(e.text)}</span>`);
+        }
+        if (e.kind === "writes") {
+          return line(null, `<span class="label">the model writes</span>\n<div class="raw">${marked(e.text)}</div>`);
+        }
+        if (e.kind === "typing") {
+          return e.who === "them"
+            ? line(e.at, `<span class="in">they ${e.text === "typing" ? "start typing" : "stop typing"}</span>`)
+            : "";
+        }
+        const dir = e.who === "them" ? "in" : "out";
+        const reply = e.replyTo ? ` <span class="label">(as a reply)</span>` : "";
+        return line(e.at, `<span class="dir">${dir}</span><span class="${dir}">${esc(e.text)}</span>${reply}`);
+      }).join("");
+    };
+    </script>
+  </body>
+</html>

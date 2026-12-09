@@ -1,0 +1,36 @@
+-- three texts in a row, then a draft they delete --
+ 0.0s  them  hey
+ 1.2s  them  can we move friday's dinner to saturday?
+ 3.1s  them  also what was that ramen place called
+ 4.0s  them  (typing)
+ 5.6s        > 2.5 s of quiet, but they're typing: wait
+ 7.3s  them  (stopped)
+ 7.6s        > one turn for all 3 messages
+             the model reads:
+               [m1] [Fri 6:02pm] hey
+               [m2] [Fri 6:02pm] can we move friday's dinner to saturday?
+               [m3] [Fri 6:02pm] also what was that ramen place called
+             the model calls propose_move({"day":"saturday","time":"7pm"})
+             the model writes:
+               [re:m2] saturday works. 7pm at the same place?
+               it was menya, on 4th.
+ 7.6s  me    saturday works. 7pm at the same place?
+               (sent as a reply to "can we move friday's dinner to saturday?")
+ 7.6s  me    (typing)
+ 8.5s  me    it was menya, on 4th
+
+-- a thumbs-up is an answer --
+15.0s  them  👍 on "saturday works. 7pm at the same place?"
+15.0s        > read in code as yes to "saturday 7pm": the booking is moved, with no model call
+15.0s  me    done, saturday 7pm it is
+
+-- sometimes the reply is a tapback --
+24.0s  them  thanks!!
+26.5s        > one turn for 1 message
+             the model reads:
+               [m1] [Fri 6:02pm] thanks!!
+             the model calls react({"reaction":"love"})
+26.5s  me    ❤️ on "thanks!!"
+             the model writes:
+               <silent/>
+26.5s        > nothing is texted
