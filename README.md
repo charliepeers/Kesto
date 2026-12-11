@@ -28,7 +28,7 @@ Anthropic's SDK, and the tests a package that signs webhooks.
 ```sh
 git clone https://github.com/charliepeers/Kesto.git && cd Kesto
 deno task demo    # the conversation in the GIF and a second one, as text. No keys, no accounts.
-deno task test    # 224 tests
+deno task test    # 225 tests
 ```
 
 That needs [Deno](https://deno.com) 2 (checked on 2.9). With Node 22.18 or later on the 22 line, or 24.2 or later,
@@ -270,6 +270,9 @@ Everything that waits takes `sleep` and `now` as options, and `testing.ts` has a
   lease can be overtaken by a second one.
 - The examples keep conversations in memory, so a restart forgets them.
 - Attachments are counted, not read.
+- What they do to a message afterwards isn't followed. The adapter reads a message when it arrives and a tapback when
+  it's put on (a changed tapback is a new one); an edit, or a tapback taken off again, is not read, so the agent has
+  what was first sent.
 - A reply is read up to 20,000 characters. What comes after the last whole line before that is dropped.
 - `links: "strip"` can't tell a link from a name spelled like one: "socket.io" and "ASP.NET" go too.
 - The tests script the model and the provider: nothing in this repository calls a live API when it's tested. How closely

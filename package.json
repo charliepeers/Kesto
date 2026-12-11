@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.3.0",
-    "@linqapp/sdk": "0.78.0",
+    "@linqapp/sdk": "0.90.0",
     "standardwebhooks": "1.4.2"
   }
 }

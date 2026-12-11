@@ -201,6 +201,39 @@ test("a tapback of theirs joins the thread, and the model reads it there", async
   assert.deepEqual(t.sends.map((s) => s.text), ["saturday at 7?", "booked"]);
 });
 
+test("a tapback they change is a new tapback, though Linq keeps the reaction's id: the model reads the change", async () => {
+  const t = setup([
+    says("end_turn", text("saturday at 7?")),
+    says("end_turn", text("booked")),
+    says("end_turn", text("ok, not saturday")),
+  ]);
+  const tapback = (reaction_type: string) =>
+    t.deliver({
+      event_type: "reaction.added",
+      data: {
+        chat_id: "chat_1",
+        message_id: "out_1",
+        reaction_type,
+        is_from_me: false,
+        reaction_id: "rx_1",
+        reacted_at: new Date(t.clock.now()).toISOString(),
+      },
+    });
+  t.clock.at(START, () => t.message("L1", "can we do saturday?"));
+  t.clock.at(START + 60_000, () => tapback("like"));
+  // they change their mind: the same reaction, by its id, with another type
+  t.clock.at(START + 120_000, () => tapback("dislike"));
+  await t.clock.run();
+  assert.equal(t.requests.length, 3);
+  assert.deepEqual(t.requests[2].messages.at(-1), {
+    role: "user",
+    content: '[Sun 7:04am; tapback: dislike on "saturday at 7?"]',
+  });
+  assert.deepEqual(t.sends.map((s) => s.text), ["saturday at 7?", "booked", "ok, not saturday"]);
+  // and each answer went out under a key of its own, so the provider can't take one for a repeat
+  assert.equal(new Set(t.sends.map((s) => s.key)).size, 3);
+});
+
 test("the model's own tapback goes to the provider by the message's id, and nothing is texted", async () => {
   const t = setup([
     says("tool_use", { type: "tool_use", id: "call_1", name: "react", input: { reaction: "love" } }),
