@@ -73,7 +73,7 @@ export function verifyWebhook(
 }
 
 // One delivery, as the rest of this library takes it. `eventId` is the same on every retry of
-// a delivery (5xx, 429 and network errors are retried for up to 30 minutes, by the SDK's docs):
+// a delivery (5xx, 429 and network errors are retried for up to an hour, by the SDK's docs):
 // keep the ones you've handled and skip a repeat.
 export type Incoming =
   | {
@@ -115,8 +115,9 @@ export function parseEvent(event: unknown, now: () => number = Date.now): Incomi
     const id = str(data.id);
     if (data.direction !== "inbound" || !chatId || !id) return null;
     const parts = Array.isArray(data.parts) ? data.parts.map(obj) : [];
-    const text = parts
-      .map((p) => (p.type === "text" || p.type === "link" ? str(p.value) : ""))
+    // A subject line (iMessage and MMS) is the text's first line, which is where the SDK's docs
+    // say one sent over RCS arrives.
+    const text = [str(data.subject), ...parts.map((p) => (p.type === "text" || p.type === "link" ? str(p.value) : ""))]
       .filter(Boolean)
       .join("\n")
       .trim();
@@ -149,8 +150,10 @@ export function parseEvent(event: unknown, now: () => number = Date.now): Incomi
       chatId,
       handle: str(obj(data.from_handle).handle),
       message: {
-        // A tapback has no message id of its own; the reaction's id, or the event's, stands in.
-        id: str(data.reaction_id) || eventId,
+        // A tapback has no message id of its own, and the event's id stands in. The reaction's
+        // id won't do: by the SDK's docs a tapback they change keeps it, and a like changed to a
+        // dislike is a new answer, not a second copy of the first.
+        id: eventId || str(data.reaction_id),
         from: "them",
         at: str(data.reacted_at) || str(e.created_at) || new Date(now()).toISOString(),
         text: "",
@@ -188,7 +191,8 @@ export type SendFn = (chatId: string, body: SendBody) => PromiseLike<{ message: 
 // request in an SMS or RCS chat (resources/chats/location.d.ts); that a threaded reply there
 // gets the same answer is this file's reading, not something the docs say. Each of these is
 // Linq turning the request down, so nothing went out and the text can be sent again without
-// the thread.
+// the thread. (One 404 is something else, by the same docs: a key reused after its message was
+// deleted, or expired on the ephemeral tier. A turn retried that late is sent again.)
 //
 // Nothing else is: after a server error or a dropped connection the message may have been
 // sent, and after any other 409 it probably was (a conflict on the key). A second send under

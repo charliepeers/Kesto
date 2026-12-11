@@ -180,6 +180,13 @@ test("text and link parts are the text, media parts are counted, and a threaded 
     replyTo: "msg_0",
   });
   assert.equal(incoming.group, true);
+  // a subject line is read as the text's first line, where one sent over RCS arrives anyway
+  const titled = parseEvent(received({}, { subject: "dinner", parts: [{ type: "text", value: "saturday at 7?" }] }));
+  assert.ok(titled?.kind === "message");
+  assert.equal(titled.message.text, "dinner\nsaturday at 7?");
+  const untitled = parseEvent(received({}, { subject: null }));
+  assert.ok(untitled?.kind === "message");
+  assert.equal(untitled.message.text, "can we do saturday?");
 });
 
 test("a message recovered after a delivery gap is marked late: history, not something to answer", () => {
@@ -209,7 +216,7 @@ test("a tapback of theirs: what it was, any emoji, and the message it's on", () 
       chatId: "chat_1",
       handle: "+15555550100",
       message: {
-        id: "rx_1",
+        id: "evt_2",
         from: "them",
         at: "2026-11-01T12:04:59Z",
         text: "",
@@ -217,12 +224,16 @@ test("a tapback of theirs: what it was, any emoji, and the message it's on", () 
       },
     },
   );
-  // any emoji (iOS 18 on), and no reaction id: the event's id stands in
+  // any emoji (iOS 18 on), and no time of its own: the event's stands in
   const custom = parseEvent(reaction({ reaction_type: "custom", custom_emoji: "🔥" }));
   assert.ok(custom?.kind === "tapback");
   assert.deepEqual(custom.message.tapback, { type: "custom", emoji: "🔥", on: "msg_9" });
-  assert.equal(custom.message.id, "evt_2");
   assert.equal(custom.message.at, "2026-11-01T12:05:00Z");
+  // its id is the event's, never the reaction's: a tapback they change keeps its reaction id
+  // (the SDK's docs), and a like changed to a dislike is a new tapback, not the first one again
+  const changed = parseEvent({ ...reaction({ reaction_type: "dislike", reaction_id: "rx_1" }), event_id: "evt_3" });
+  assert.ok(changed?.kind === "tapback");
+  assert.equal(changed.message.id, "evt_3");
 });
 
 test("an event with no time of its own gets the clock's, and the clock is an argument", () => {

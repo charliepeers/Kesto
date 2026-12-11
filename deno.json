@@ -1,7 +1,7 @@
 {
   "imports": {
     "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@1.3.0",
-    "@linqapp/sdk": "npm:@linqapp/sdk@0.78.0",
+    "@linqapp/sdk": "npm:@linqapp/sdk@0.90.0",
     "standardwebhooks": "npm:standardwebhooks@1.4.2"
   },
   "nodeModulesDir": "none",
